@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: nso-g3-enso-dashboard
+    runtime: python
+    plan: free
+    buildCommand: python -m pip install .
+    startCommand: python -m streamlit run src/streamlit_app.py --server.address=0.0.0.0 --server.port=$PORT
+    healthCheckPath: /_stcore/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.12"
