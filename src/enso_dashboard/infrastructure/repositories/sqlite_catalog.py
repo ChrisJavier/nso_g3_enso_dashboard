@@ -4,39 +4,38 @@ from datetime import date
 from pathlib import Path
 from sqlite3 import connect
 
-from enso_dashboard.domain.catalog import ForecastCatalog, Market
+from enso_dashboard.domain.catalog import CantonCoverage
 
 
-PILOT_PRODUCT = "Papa superchola"
+def list_products(database: Path) -> tuple[str, ...]:
+    uri = f"{database.resolve().as_uri()}?mode=ro"
+    with closing(connect(uri, uri=True)) as connection:
+        rows = connection.execute(
+            """
+            SELECT DISTINCT prod_name
+            FROM dom_market_prices
+            WHERE prod_name IS NOT NULL AND trim(prod_name) <> ''
+            ORDER BY prod_name COLLATE NOCASE
+            """
+        ).fetchall()
+    return tuple(row[0] for row in rows)
 
 
-def load_catalog(database: Path) -> ForecastCatalog:
+def list_cantons(database: Path, product: str) -> tuple[CantonCoverage, ...]:
     uri = f"{database.resolve().as_uri()}?mode=ro"
     with closing(connect(uri, uri=True)) as connection:
         rows = connection.execute(
             """
             WITH coverage AS (
-                SELECT market_name, canton_code,
-                       MIN(time_id) AS first_month, MAX(time_id) AS last_month
+                SELECT canton_code, MIN(time_id) AS first_month, MAX(time_id) AS last_month
                 FROM dom_market_prices
-                WHERE prefix = 'SIPA' AND market_type = 'MAYORISTA'
-                  AND prod_name = ? AND packaging = 'QUINTAL'
-                  AND quantity = 100 AND unit_of_measure = 'LIBRA'
-                  AND avg_price_usd_per_kg > 0 AND time_id IS NOT NULL
-                  AND market_name IS NOT NULL AND trim(market_name) <> ''
-                GROUP BY market_name, canton_code
-            ),
-            unambiguous AS (
-                SELECT canton_code
-                FROM coverage
+                WHERE prod_name = ? AND avg_price_usd_per_kg > 0
+                  AND time_id IS NOT NULL AND canton_code IS NOT NULL
                 GROUP BY canton_code
-                HAVING COUNT(*) = 1
             )
-            SELECT coverage.market_name, c.province_code, p.province_name,
-                   c.canton_code, c.canton_name, t.month_start,
-                   date(last.month_start, '+1 month') AS next_month
+            SELECT c.province_code, p.province_name, c.canton_code, c.canton_name,
+                   t.month_start, date(last.month_start, '+1 month') AS next_month
             FROM coverage
-            JOIN unambiguous USING (canton_code)
             JOIN dom_dim_canton AS c USING (canton_code)
             JOIN dom_dim_province AS p USING (catalog_year, province_code)
             JOIN dom_dim_time AS last ON last.time_id = coverage.last_month
@@ -44,18 +43,17 @@ def load_catalog(database: Path) -> ForecastCatalog:
             WHERE c.catalog_year = (
                 SELECT MAX(catalog_year) FROM dom_dim_canton WHERE canton_code = c.canton_code
             )
-            ORDER BY coverage.market_name, c.canton_code, t.time_id
+            ORDER BY c.canton_name, c.canton_code, t.time_id
             """,
-            (PILOT_PRODUCT,),
+            (product,),
         ).fetchall()
 
-    months_by_market = defaultdict(list)
-    for name, province, province_name, canton, canton_name, month, next_month in rows:
-        months_by_market[(name, province, province_name, canton, canton_name, next_month)].append(
+    months_by_canton = defaultdict(list)
+    for province, province_name, canton, canton_name, month, next_month in rows:
+        months_by_canton[(province, province_name, canton, canton_name, next_month)].append(
             date.fromisoformat(month)
         )
-    markets = tuple(
-        Market(name, province, province_name, canton, canton_name, (*months[1:], date.fromisoformat(next_month)))
-        for (name, province, province_name, canton, canton_name, next_month), months in months_by_market.items()
+    return tuple(
+        CantonCoverage(province, province_name, canton, canton_name, (*months[1:], date.fromisoformat(next_month)))
+        for (province, province_name, canton, canton_name, next_month), months in months_by_canton.items()
     )
-    return ForecastCatalog(PILOT_PRODUCT, markets)

@@ -31,7 +31,7 @@ class PredictionQuery:
     canton: str
     algorithm: str
     product: str
-    market_name: str
+    canton_name: str
     enso: tuple[EnsoMonth, EnsoMonth] | None = None
 
     @property

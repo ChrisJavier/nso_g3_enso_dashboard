@@ -12,8 +12,15 @@ from tempfile import NamedTemporaryFile
 from urllib.parse import urlsplit
 from urllib.request import urlopen
 
-from enso_dashboard.infrastructure.repositories.sqlite_catalog import load_catalog
+from enso_dashboard.infrastructure.repositories.sqlite_catalog import list_cantons, list_products
 from enso_dashboard.infrastructure.settings import load_settings
+
+
+def validate_catalog(database: Path) -> None:
+    products = list_products(database)
+    if not products:
+        raise ValueError("La base no contiene productos.")
+    list_cantons(database, products[0])
 
 
 def download_sqlite(url: str, destination: Path) -> None:
@@ -26,8 +33,7 @@ def download_sqlite(url: str, destination: Path) -> None:
         with temp:
             with urlopen(url, timeout=60) as response:
                 copyfileobj(response, temp)
-        if not load_catalog(staged).markets:
-            raise ValueError("La base descargada no contiene mercados para el producto piloto.")
+        validate_catalog(staged)
         staged.replace(destination)
     finally:
         staged.unlink(missing_ok=True)
@@ -66,8 +72,7 @@ def main() -> None:
                 "Render: no existe el archivo SQLite. Configura sqlite_url para descargarlo."
             )
         try:
-            if not load_catalog(settings.sqlite_path).markets:
-                raise ValueError("El catálogo no contiene mercados para el producto piloto.")
+            validate_catalog(settings.sqlite_path)
         except (OSError, SQLiteError, ValueError):
             raise SystemExit("Render: la base SQLite no contiene un catálogo válido.") from None
 

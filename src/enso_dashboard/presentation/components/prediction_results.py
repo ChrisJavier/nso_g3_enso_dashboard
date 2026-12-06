@@ -6,12 +6,12 @@ from enso_dashboard.domain.prediction import Prediction
 from enso_dashboard.presentation.components.purchase_estimate import render_purchase_estimate
 
 
-def render_results(outcomes: dict[str, Prediction | str]) -> None:
+def render_results(outcomes: dict[str, Prediction | str], product: str) -> None:
     st.subheader("Resultados")
     predictions = {label: value for label, value in outcomes.items() if isinstance(value, Prediction)}
     first = next(iter(predictions.values()), None)
     if first is not None:
-        st.caption(f"{first.market} · Mes objetivo {first.target} · Corte {first.origin}")
+        st.caption(f"{product} · Mercado de referencia {first.market} · Mes objetivo {first.target} · Corte {first.origin}")
 
     columns = st.columns(len(outcomes) + (1 if first is not None else 0))
     for column, (label, outcome) in zip(columns, outcomes.items()):

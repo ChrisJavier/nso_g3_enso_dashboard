@@ -13,7 +13,7 @@ class DemoPredictionGateway:
             )
         origin = query.origin.strftime("%Y-%m")
         return Prediction(
-            query.market_name,
+            f"Mercado de ejemplo · {query.canton_name}",
             round(baseline + adjustment, 3), 0.584, "USD/kg", "Demostración",
             origin, origin, query.target.strftime("%Y-%m"),
         )

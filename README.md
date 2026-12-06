@@ -1,6 +1,6 @@
 # Dashboard ENSO
 
-Frontend de Streamlit para pronosticar el precio mayorista mensual de papa superchola. Permite elegir Random Forest o XGBoost y consultar las variantes con ENSO y sin ENSO por separado o compararlas para un mismo mercado y mes.
+Frontend de Streamlit para pronosticar el precio mensual de los productos de mercados SIPA. Permite elegir producto, cantón, mes y algoritmo (Random Forest o XGBoost), y comparar las variantes con ENSO y sin ENSO.
 
 En los resultados, indica la cantidad a comprar en kilos o quintales de 100 libras para ver el costo estimado en USD según cada precio pronosticado. La cantidad se aplica a los resultados de la consulta actual.
 
@@ -55,7 +55,9 @@ La presentación llama a los casos de uso. Los casos de uso operan con entidades
 
 ## Datos de El Niño y conexión con SIPA
 
-Los selectores leen la base SQLite de la tesis en modo de solo lectura. El catálogo obtiene los mercados y la cobertura de precios directamente de `dom_market_prices` para la serie piloto SIPA de papa superchola, quintal de 100 libras. Cruza los códigos con `dom_dim_province` y `dom_dim_canton` y consulta los meses en `dom_dim_time`. El formulario muestra los cantones que identifican un solo mercado, porque la API recibe el código de cantón. Los meses de consulta abarcan desde el mes posterior al primer precio hasta el mes posterior al último precio de cada mercado. La API confirma si admite el mercado y si existe un modelo para el corte solicitado.
+El dashboard usa el contrato OpenAPI 2.2.0 del servicio de predicciones. Obtiene los nombres canónicos con `GET /api/v1/products`. En modo demostración, obtiene los nombres desde SQLite.
+
+La base SQLite aporta los cantones y la cobertura de precios por producto a partir de `dom_market_prices`, cruzada con `dom_dim_province`, `dom_dim_canton` y `dom_dim_time`. El selector incluye desde el mes posterior al primer precio hasta el mes posterior al último precio del cantón. La API confirma si existe un modelo para el corte y devuelve el mercado de referencia. Este puede cambiar según el producto y la fecha de corte, y se muestra en los resultados.
 
 La configuración del dashboard vive en `config/dashboard.ini`. En la sección `[data]`, `sqlite_path` indica la ruta del archivo SQLite. Las rutas relativas se resuelven desde el directorio de ese INI. La configuración incluida funciona con ambos repositorios en el mismo directorio.
 

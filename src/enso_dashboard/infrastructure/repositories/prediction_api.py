@@ -19,7 +19,22 @@ ERROR_MESSAGES = {
 
 class PredictionAPI:
     def __init__(self, base_url: str):
-        self.endpoint = f"{base_url.rstrip('/')}/api/v1/predictions"
+        self.base_url = f"{base_url.rstrip('/')}/api/v1"
+
+    def products(self) -> tuple[str, ...]:
+        request = Request(f"{self.base_url}/products", headers={"Accept": "application/json"})
+        try:
+            with urlopen(request, timeout=12) as response:
+                products = json.load(response)["products"]
+            if not isinstance(products, list) or any(
+                not isinstance(product, str) or not product.strip() for product in products
+            ):
+                raise ValueError("Invalid canonical product list.")
+            return tuple(sorted(set(products), key=str.casefold))
+        except (URLError, TimeoutError, OSError) as error:
+            raise PredictionUnavailable("No se pudo consultar el catálogo de productos de la API.") from error
+        except (ValueError, KeyError, TypeError) as error:
+            raise PredictionUnavailable("La API devolvió un catálogo de productos con formato inesperado.") from error
 
     def predict(self, query: PredictionQuery) -> Prediction:
         payload = {
@@ -40,7 +55,7 @@ class PredictionAPI:
                 for index, entry in enumerate(query.enso, start=1)
             }
         request = Request(
-            self.endpoint,
+            f"{self.base_url}/predictions",
             data=json.dumps(payload).encode("utf-8"),
             headers={"Content-Type": "application/json", "Accept": "application/json"},
             method="POST",
