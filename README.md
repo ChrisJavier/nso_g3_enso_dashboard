@@ -8,12 +8,16 @@ Frontend de Streamlit para pronosticar el precio mayorista mensual de papa super
 .
 ├── .streamlit/
 │   └── config.toml
+├── config/
+│   ├── dashboard.ini
+│   └── render.example.ini
 ├── pyproject.toml
 ├── render.yaml
 └── src/
     ├── streamlit_app.py
     └── enso_dashboard/
         ├── domain/
+        │   ├── catalog.py
         │   └── prediction.py
         ├── application/
         │   ├── ports/
@@ -23,7 +27,8 @@ Frontend de Streamlit para pronosticar el precio mayorista mensual de papa super
         ├── infrastructure/
         │   └── repositories/
         │       ├── demo_prediction_gateway.py
-        │       └── prediction_api.py
+        │       ├── prediction_api.py
+        │       └── sqlite_catalog.py
         └── presentation/
             ├── components/
             │   ├── enso_inputs.py
@@ -46,9 +51,13 @@ La presentación llama a los casos de uso. Los casos de uso operan con entidades
 
 ## Datos de El Niño y conexión con SIPA
 
-Al seleccionar **Con ENSO** o **Comparar ambas variantes**, la aplicación calcula los dos meses de observación a partir del mes objetivo. Para cada mes se ingresan los índices Niño 1+2 y Niño 3.4, en °C, y la fecha en que ambos valores ya estaban disponibles. La demostración permite probar el flujo con valores ficticios.
+Los selectores leen la base SQLite de la tesis en modo de solo lectura. El catálogo cruza los mercados y el producto registrados en `modeling.ini` con `dom_market_prices`, `dom_dim_province`, `dom_dim_canton` y `dom_dim_time`. Los meses de consulta abarcan desde el mes posterior al primer precio hasta el mes posterior al último precio de cada mercado. La API confirma la disponibilidad del modelo para el corte solicitado.
 
-Configura `PREDICTION_API_URL` con la URL base del servicio Flask, sin `/api/v1/predictions`, antes de iniciar el frontend. En Render se configura en **Environment**. Con esa variable, la interfaz envía el formulario al endpoint `POST /api/v1/predictions` y usa los valores climáticos ingresados por el usuario. La URL base vacía activa la demostración.
+La configuración del dashboard vive en `config/dashboard.ini`. En la sección `[data]`, `model_config` indica dónde está el `modeling.ini` del servicio y `sqlite_path` permite especificar el archivo SQLite. Si `sqlite_path` queda vacío, se usa la ruta declarada en `modeling.ini`. Las rutas relativas de `dashboard.ini` se resuelven desde el directorio de ese archivo. La configuración incluida funciona con ambos repositorios en el mismo directorio.
+
+Al seleccionar **Con ENSO** o **Comparar ambas variantes**, la aplicación calcula los dos meses de observación a partir del mes objetivo. Para cada mes se ingresan los índices Niño 1+2 y Niño 3.4, en °C, y la fecha en que ambos valores ya estaban disponibles. El catálogo SQLite actual contiene RONI y carece de fechas de disponibilidad, por lo que la consulta real espera el ingreso de los índices requeridos. La demostración permite probar el flujo con valores ficticios.
+
+En la sección `[prediction]`, asigna a `api_url` la URL base del servicio Flask, sin `/api/v1/predictions`. La URL base vacía activa la demostración.
 
 ## Ejecución local
 
@@ -62,12 +71,16 @@ python -m venv .venv
 
 Abre [localhost:8501](http://localhost:8501).
 
+Para usar una configuración ubicada fuera del repositorio, agrega `-- --config "ruta/al/dashboard.ini"` al comando de arranque.
+
 El punto de entrada está en `src/`, junto al paquete `enso_dashboard`, para que Streamlit encuentre el código tras instalar las dependencias. Si necesitas instalar también el paquete en tu entorno de desarrollo, ejecuta `python -m pip install -e .` con Python 3.12 o superior. Render instala el paquete y lee las mismas dependencias de `requirements.txt` mediante `pyproject.toml`.
 
 ## Despliegue en Render
 
 1. Sube el repositorio con `render.yaml` a un proveedor Git conectado a Render.
 2. En Render, selecciona **New → Blueprint**, elige el repositorio y aplica la configuración.
-3. Cuando el servicio esté activo, abre la URL que asigna Render.
+3. En **Environment → Secret Files** del servicio, agrega `modeling.ini` del backend y un archivo `dashboard.ini` basado en `config/render.example.ini`. Render los monta en `/etc/secrets/`.
+4. En ese `dashboard.ini`, configura `api_url` con la URL base de Flask. La plantilla incluye en `sqlite_url` el enlace al archivo SQLite de la última publicación de GitHub Releases. Puedes cambiarlo ahí para usar una publicación concreta. En cada arranque, Render descarga el archivo y valida el catálogo antes de iniciar Streamlit. Si la base ya está disponible en el servicio, deja `sqlite_url` vacío y apunta `sqlite_path` al archivo existente. [Base SQLite publicada por el backend](https://github.com/ChrisJavier/enso_g3_enso_data_clean/releases/latest/download/fp_pg3_medallon.sqlite)
+5. Vuelve a desplegar tras guardar los archivos y abre la URL que asigna Render.
 
 El Blueprint usa un servicio web Python en el plan gratuito, instala las dependencias, escucha en el puerto que asigna Render y verifica `/_stcore/health`. Consulta la [referencia de Blueprints de Render](https://render.com/docs/blueprint-spec).

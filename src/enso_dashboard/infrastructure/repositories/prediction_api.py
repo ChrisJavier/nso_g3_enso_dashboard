@@ -26,7 +26,7 @@ class PredictionAPI:
             "target_date": query.target.isoformat(),
             "province_code": query.province,
             "canton_code": query.canton,
-            "product": "Papa superchola",
+            "product": query.product,
             "algorithm": query.algorithm,
         }
         if query.enso is not None:

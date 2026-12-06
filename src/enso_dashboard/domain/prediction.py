@@ -7,9 +7,6 @@ from math import isfinite
 import re
 
 
-MARKETS = {"Quito MMQ-EP": ("17", "1701"), "Guayaquil - TTV": ("09", "0901")}
-
-
 def previous_month(month: date, count: int = 1) -> date:
     year, index = divmod(month.year * 12 + month.month - 1 - count, 12)
     return date(year, index + 1, 1)
@@ -33,6 +30,8 @@ class PredictionQuery:
     province: str
     canton: str
     algorithm: str
+    product: str
+    market_name: str
     enso: tuple[EnsoMonth, EnsoMonth] | None = None
 
     @property

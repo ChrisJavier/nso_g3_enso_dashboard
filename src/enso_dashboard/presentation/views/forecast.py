@@ -1,11 +1,11 @@
 from dataclasses import replace
-from datetime import date
 
 import streamlit as st
 
 from enso_dashboard.application.ports.prediction_gateway import PredictionUnavailable
 from enso_dashboard.application.use_cases.request_prediction import RequestPrediction
-from enso_dashboard.domain.prediction import MARKETS, PredictionQuery
+from enso_dashboard.domain.catalog import ForecastCatalog
+from enso_dashboard.domain.prediction import PredictionQuery
 from enso_dashboard.presentation.components.enso_inputs import render_enso_inputs
 from enso_dashboard.presentation.components.prediction_results import render_results
 
@@ -17,27 +17,29 @@ MONTHS = (
 ALGORITHMS = {"Random Forest": "random_forest", "XGBoost": "xgboost"}
 
 
-def render_forecast(request_prediction: RequestPrediction, demo: bool) -> None:
+def render_forecast(request_prediction: RequestPrediction, catalog: ForecastCatalog, demo: bool) -> None:
     st.title("Pronóstico mensual de precios")
-    st.caption("Papa superchola · Mercado mayorista · Precio por kilogramo")
+    st.caption(f"{catalog.product} · Mercado mayorista · Precio por kilogramo")
+    if not catalog.markets:
+        st.warning("La base no contiene series de precios para los mercados configurados.")
+        return
     if demo:
         st.info("Modo demostración. Los precios y los valores climáticos de ejemplo son simulados.")
 
     with st.container(border=True):
         st.subheader("Configura tu consulta")
-        market = st.selectbox("Mercado", (*MARKETS, "Otro mercado (por código)"))
-        if market in MARKETS:
-            province, canton = MARKETS[market]
-        else:
-            left, right = st.columns(2)
-            province = left.text_input("Código de provincia", max_chars=2, placeholder="17").strip()
-            canton = right.text_input("Código de cantón", max_chars=4, placeholder="1701").strip()
-
-        initial = date(2026, 11, 1) if demo else date.today()
+        market = st.selectbox(
+            "Mercado", catalog.markets,
+            format_func=lambda option: f"{option.name} · {option.canton_name}, {option.province_name}",
+        )
         left, middle, right = st.columns(3)
-        month = left.selectbox("Mes a pronosticar", range(1, 13), index=initial.month - 1,
-                               format_func=lambda value: MONTHS[value - 1])
-        year = middle.number_input("Año", min_value=1900, max_value=9999, value=initial.year, step=1)
+        years = tuple(sorted({month.year for month in market.months}, reverse=True))
+        year = left.selectbox("Año a pronosticar", years)
+        months = tuple(month for month in reversed(market.months) if month.year == year)
+        target = middle.selectbox(
+            "Mes a pronosticar", months, format_func=lambda month: MONTHS[month.month - 1],
+            help="Los meses se basan en la cobertura de precios. La API verifica si existe un modelo para el corte.",
+        )
         algorithm = right.selectbox(
             "Algoritmo", tuple(ALGORITHMS),
             help="La comparación usa el mismo algoritmo en ambas variantes.",
@@ -46,7 +48,10 @@ def render_forecast(request_prediction: RequestPrediction, demo: bool) -> None:
             "Tipo de pronóstico", ("Sin ENSO", "Con ENSO", "Comparar ambas variantes"),
             index=2 if demo else 0, horizontal=True,
         )
-        query = PredictionQuery(date(year, month, 1), province, canton, ALGORITHMS[algorithm])
+        query = PredictionQuery(
+            target, market.province_code, market.canton_code, ALGORITHMS[algorithm],
+            catalog.product, market.name,
+        )
         st.caption(f"Mes de corte · {MONTHS[query.origin.month - 1]} de {query.origin.year}")
 
     enso = None

@@ -1,4 +1,4 @@
-from enso_dashboard.domain.prediction import MARKETS, Prediction, PredictionQuery
+from enso_dashboard.domain.prediction import Prediction, PredictionQuery
 
 
 class DemoPredictionGateway:
@@ -12,12 +12,8 @@ class DemoPredictionGateway:
                 (entry.nino_1_2_c / 4 + entry.nino_3_4_c / 4) for entry in query.enso
             )
         origin = query.origin.strftime("%Y-%m")
-        market = next(
-            (name for name, codes in MARKETS.items() if codes == (query.province, query.canton)),
-            f"Cantón {query.canton}",
-        )
         return Prediction(
-            market,
+            query.market_name,
             round(baseline + adjustment, 3), 0.584, "USD/kg", "Demostración",
             origin, origin, query.target.strftime("%Y-%m"),
         )
