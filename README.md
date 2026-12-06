@@ -2,6 +2,8 @@
 
 Frontend de Streamlit para pronosticar el precio mayorista mensual de papa superchola. Permite elegir Random Forest o XGBoost y consultar las variantes con ENSO y sin ENSO por separado o compararlas para un mismo mercado y mes.
 
+En los resultados, indica la cantidad a comprar en kilos o quintales de 100 libras para ver el costo estimado en USD según cada precio pronosticado. La cantidad se aplica a los resultados de la consulta actual.
+
 ## Estructura del proyecto
 
 ```text
@@ -18,7 +20,8 @@ Frontend de Streamlit para pronosticar el precio mayorista mensual de papa super
     └── enso_dashboard/
         ├── domain/
         │   ├── catalog.py
-        │   └── prediction.py
+        │   ├── prediction.py
+        │   └── purchase.py
         ├── application/
         │   ├── ports/
         │   │   └── prediction_gateway.py
@@ -32,7 +35,8 @@ Frontend de Streamlit para pronosticar el precio mayorista mensual de papa super
         └── presentation/
             ├── components/
             │   ├── enso_inputs.py
-            │   └── prediction_results.py
+            │   ├── prediction_results.py
+            │   └── purchase_estimate.py
             └── views/
                 └── forecast.py
 ```
@@ -84,3 +88,17 @@ El punto de entrada está en `src/`, junto al paquete `enso_dashboard`, para que
 5. Vuelve a desplegar tras guardar los archivos y abre la URL que asigna Render.
 
 El Blueprint usa un servicio web Python en el plan gratuito, instala las dependencias, escucha en el puerto que asigna Render y verifica `/_stcore/health`. Consulta la [referencia de Blueprints de Render](https://render.com/docs/blueprint-spec).
+
+Si creas el servicio manualmente, usa la raíz del repositorio y copia estos comandos en los campos correspondientes.
+
+**Build Command**
+
+```bash
+python -m pip install .
+```
+
+**Start Command**
+
+```bash
+PYTHONPATH=src python -m enso_dashboard.infrastructure.render_start --config /etc/secrets/dashboard.ini --port "$PORT"
+```

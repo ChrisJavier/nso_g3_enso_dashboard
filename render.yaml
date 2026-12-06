@@ -4,7 +4,7 @@ services:
     runtime: python
     plan: free
     buildCommand: python -m pip install .
-    startCommand: python -m enso_dashboard.infrastructure.render_start --config /etc/secrets/dashboard.ini --port "$PORT"
+    startCommand: PYTHONPATH=src python -m enso_dashboard.infrastructure.render_start --config /etc/secrets/dashboard.ini --port "$PORT"
     healthCheckPath: /_stcore/health
     envVars:
       - key: PYTHON_VERSION

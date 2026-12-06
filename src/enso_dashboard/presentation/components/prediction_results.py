@@ -3,6 +3,7 @@ from __future__ import annotations
 import streamlit as st
 
 from enso_dashboard.domain.prediction import Prediction
+from enso_dashboard.presentation.components.purchase_estimate import render_purchase_estimate
 
 
 def render_results(outcomes: dict[str, Prediction | str]) -> None:
@@ -34,6 +35,7 @@ def render_results(outcomes: dict[str, Prediction | str]) -> None:
         st.caption(f"Diferencia del pronóstico con ENSO frente al pronóstico sin ENSO · {difference:+.3f} {first.unit}")
 
     if predictions:
+        render_purchase_estimate(predictions)
         with st.expander("Detalles del modelo"):
             st.table([
                 {
