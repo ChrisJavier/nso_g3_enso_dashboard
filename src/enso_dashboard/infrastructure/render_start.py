@@ -16,7 +16,7 @@ from enso_dashboard.infrastructure.repositories.sqlite_catalog import load_catal
 from enso_dashboard.infrastructure.settings import load_settings
 
 
-def download_sqlite(url: str, destination: Path, model_config: Path) -> None:
+def download_sqlite(url: str, destination: Path) -> None:
     if urlsplit(url).scheme != "https":
         raise ValueError("sqlite_url debe usar HTTPS.")
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -26,8 +26,8 @@ def download_sqlite(url: str, destination: Path, model_config: Path) -> None:
         with temp:
             with urlopen(url, timeout=60) as response:
                 copyfileobj(response, temp)
-        if not load_catalog(model_config, staged).markets:
-            raise ValueError("La base descargada no contiene mercados configurados.")
+        if not load_catalog(staged).markets:
+            raise ValueError("La base descargada no contiene mercados para el producto piloto.")
         staged.replace(destination)
     finally:
         staged.unlink(missing_ok=True)
@@ -51,23 +51,25 @@ def main() -> None:
             "Render: dashboard.ini debe ser un INI en UTF-8 con secciones [prediction] y [data]."
         ) from None
     except ValueError:
-        raise SystemExit("Render: model_config está vacío o tiene una ruta inválida.") from None
+        raise SystemExit("Render: sqlite_path está vacío o tiene una ruta inválida.") from None
     except OSError:
         raise SystemExit("Render: no se pudo leer dashboard.ini.") from None
 
     if settings.sqlite_url:
-        if settings.sqlite_path is None:
-            raise SystemExit("Render: define sqlite_path para guardar la base descargada.")
         try:
-            download_sqlite(settings.sqlite_url, settings.sqlite_path, settings.model_config)
-        except (OSError, HTTPException, SQLiteError, ConfigError, KeyError, ValueError):
+            download_sqlite(settings.sqlite_url, settings.sqlite_path)
+        except (OSError, HTTPException, SQLiteError, ValueError):
             raise SystemExit("Render: falló la descarga o validación del catálogo SQLite.") from None
     else:
+        if not settings.sqlite_path.is_file():
+            raise SystemExit(
+                "Render: no existe el archivo SQLite. Configura sqlite_url para descargarlo."
+            )
         try:
-            if not load_catalog(settings.model_config, settings.sqlite_path).markets:
-                raise ValueError("El catálogo no contiene mercados configurados.")
-        except (OSError, SQLiteError, ConfigError, KeyError, ValueError):
-            raise SystemExit("Render: revisa modeling.ini y la ruta del catálogo SQLite.") from None
+            if not load_catalog(settings.sqlite_path).markets:
+                raise ValueError("El catálogo no contiene mercados para el producto piloto.")
+        except (OSError, SQLiteError, ValueError):
+            raise SystemExit("Render: la base SQLite no contiene un catálogo válido.") from None
 
     execv(executable, [
         executable, "-m", "streamlit", "run", "src/streamlit_app.py",

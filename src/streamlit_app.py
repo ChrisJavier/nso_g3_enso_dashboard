@@ -27,11 +27,11 @@ def main() -> None:
     config_path = parser.parse_args().config
     try:
         settings = load_settings(config_path)
-        catalog = load_catalog(settings.model_config, settings.sqlite_path)
+        catalog = load_catalog(settings.sqlite_path)
     except (OSError, SQLiteError, ConfigError, ValueError, KeyError):
         st.error(
             f"No se pudo cargar el catálogo. Revisa el archivo {config_path.name} "
-            "y las rutas model_config y sqlite_path."
+            "y la ruta sqlite_path."
         )
         return
     api_url = settings.api_url

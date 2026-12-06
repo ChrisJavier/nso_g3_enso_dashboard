@@ -21,7 +21,7 @@ def render_forecast(request_prediction: RequestPrediction, catalog: ForecastCata
     st.title("Pronóstico mensual de precios")
     st.caption(f"{catalog.product} · Mercado mayorista · Precio por kilogramo")
     if not catalog.markets:
-        st.warning("La base no contiene series de precios para los mercados configurados.")
+        st.warning("La base no contiene mercados con precios para este producto.")
         return
     if demo:
         st.info("Modo demostración. Los precios y los valores climáticos de ejemplo son simulados.")
@@ -31,6 +31,7 @@ def render_forecast(request_prediction: RequestPrediction, catalog: ForecastCata
         market = st.selectbox(
             "Mercado", catalog.markets,
             format_func=lambda option: f"{option.name} · {option.canton_name}, {option.province_name}",
+            help="El catálogo proviene de SQLite. La API confirma la cobertura del pronóstico.",
         )
         left, middle, right = st.columns(3)
         years = tuple(sorted({month.year for month in market.months}, reverse=True))
