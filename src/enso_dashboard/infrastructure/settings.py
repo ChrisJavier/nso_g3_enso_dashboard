@@ -16,12 +16,12 @@ class DashboardSettings:
 def load_settings(path: Path) -> DashboardSettings:
     path = path.expanduser().resolve()
     config = ConfigParser(interpolation=None)
-    with path.open(encoding="utf-8") as stream:
+    with path.open(encoding="utf-8-sig") as stream:
         config.read_file(stream)
 
-    api_url = config["prediction"]["api_url"].strip()
+    api_url = config["prediction"].get("api_url", "").strip()
     model_config = config["data"]["model_config"].strip()
-    sqlite_path = config["data"]["sqlite_path"].strip()
+    sqlite_path = config["data"].get("sqlite_path", "").strip()
     if not model_config:
         raise ValueError("model_config debe indicar la ruta de modeling.ini.")
 

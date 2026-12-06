@@ -40,8 +40,20 @@ def main() -> None:
     args = parser.parse_args()
     try:
         settings = load_settings(args.config)
-    except (OSError, ConfigError, KeyError, ValueError):
-        raise SystemExit("Render: revisa el archivo dashboard.ini.") from None
+    except FileNotFoundError:
+        raise SystemExit(
+            "Render: falta dashboard.ini. Agrégalo en Environment → Secret Files."
+        ) from None
+    except KeyError as error:
+        raise SystemExit(f"Render: falta {error.args[0]} en dashboard.ini.") from None
+    except (ConfigError, UnicodeError):
+        raise SystemExit(
+            "Render: dashboard.ini debe ser un INI en UTF-8 con secciones [prediction] y [data]."
+        ) from None
+    except ValueError:
+        raise SystemExit("Render: model_config está vacío o tiene una ruta inválida.") from None
+    except OSError:
+        raise SystemExit("Render: no se pudo leer dashboard.ini.") from None
 
     if settings.sqlite_url:
         if settings.sqlite_path is None:
